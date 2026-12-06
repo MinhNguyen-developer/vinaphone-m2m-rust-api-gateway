@@ -1,0 +1,30 @@
+name: vinaphone-rust-api-gateway
+
+services:
+  api-rust:
+    image: "${DEPLOY_IMAGE:?set DEPLOY_IMAGE}"
+    pull_policy: missing
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      APP_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3000"
+      API_PREFIX: api/v1
+      FRONTEND_URL: "${FRONTEND_URL:-http://localhost:5173}"
+      DATABASE_URL: "postgresql://vinaphone_rust:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/vinaphone_m2m_rust"
+      DATABASE_MAX_CONNECTIONS: "3"
+      JWT_SECRET: "${JWT_SECRET:?set JWT_SECRET}"
+      VINAPHONE_TOKEN_ENCRYPTION_KEY: "${VINAPHONE_TOKEN_ENCRYPTION_KEY:?set VINAPHONE_TOKEN_ENCRYPTION_KEY}"
+      VINAPHONE_API_EMAIL: "${VINAPHONE_API_EMAIL:-}"
+      JOBS_ENABLED: "false"
+      CRON_SECRET: ""
+    ports:
+      - "127.0.0.1:3001:3000"
+    networks:
+      - postgres_shared
+
+networks:
+  postgres_shared:
+    external: true
+    name: "${POSTGRES_NETWORK:?set POSTGRES_NETWORK}"

@@ -1,0 +1,212 @@
+name: Deploy Rust
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: vinaphone-rust-api-gateway
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-push:
+    name: Build and publish Rust image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      EC2_PLATFORM: ${{ vars.EC2_PLATFORM || 'linux/amd64' }}
+    outputs:
+      image: ${{ steps.image.outputs.repository }}@${{ steps.publish.outputs.digest }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set image and platform
+        id: image
+        shell: bash
+        run: |
+          case "$EC2_PLATFORM" in
+            linux/amd64|linux/arm64) ;;
+            *) echo "::error::EC2_PLATFORM must be linux/amd64 or linux/arm64"; exit 1 ;;
+          esac
+          printf 'repository=ghcr.io/%s/vinaphone-m2m-rust-api-gateway\n' \
+            "${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up ARM emulation
+        if: env.EC2_PLATFORM == 'linux/arm64'
+        uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm64
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build and push
+        id: publish
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: ${{ env.EC2_PLATFORM }}
+          push: true
+          tags: ${{ steps.image.outputs.repository }}:sha-${{ github.sha }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: Deploy on EC2
+    runs-on: ubuntu-latest
+    needs: build-and-push
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Check production deployment configuration
+        shell: bash
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_HOST_FINGERPRINT: ${{ secrets.EC2_HOST_FINGERPRINT }}
+          ENV_FILE_CONTENT: ${{ secrets.ENV_FILE }}
+        run: |
+          : "${EC2_HOST:?Set EC2_HOST in production secrets}"
+          : "${EC2_USER:?Set EC2_USER in production secrets}"
+          : "${EC2_SSH_KEY:?Set EC2_SSH_KEY in production secrets}"
+          : "${EC2_HOST_FINGERPRINT:?Set EC2_HOST_FINGERPRINT in production secrets}"
+          : "${ENV_FILE_CONTENT:?Set ENV_FILE in production secrets}"
+
+      - name: Copy production deployment files
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          fingerprint: ${{ secrets.EC2_HOST_FINGERPRINT }}
+          source: deploy/docker-compose.prod.yml,deploy/provision-postgres.sql
+          target: /home/${{ secrets.EC2_USER }}/vinaphone-rust-api-gateway
+          strip_components: 1
+          overwrite: true
+
+      - name: Pull, migrate and start Rust
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          DEPLOY_IMAGE: ${{ needs.build-and-push.outputs.image }}
+          ENV_FILE_CONTENT: ${{ secrets.ENV_FILE }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_ACTOR: ${{ github.actor }}
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          fingerprint: ${{ secrets.EC2_HOST_FINGERPRINT }}
+          envs: DEPLOY_IMAGE,ENV_FILE_CONTENT,GHCR_TOKEN,GHCR_ACTOR
+          debug: false
+          script: |
+            set -eu
+
+            cd "$HOME/vinaphone-rust-api-gateway"
+            : "${ENV_FILE_CONTENT:?Set ENV_FILE in production secrets}"
+
+            umask 077
+            deploy_dir="$(mktemp -d .deploy.XXXXXX)"
+            trap 'rm -rf -- "$deploy_dir"' EXIT
+            env_file="$deploy_dir/.env"
+            printf '%s\n' "$ENV_FILE_CONTENT" > "$env_file"
+            unset ENV_FILE_CONTENT
+
+            compose() {
+              docker compose -p vinaphone-rust-api-gateway \
+                --env-file "$env_file" -f docker-compose.prod.yml "$@"
+            }
+
+            if ! compose config --quiet >/dev/null 2>&1; then
+              echo "Compose validation failed. Check ENV_FILE syntax and required variables." >&2
+              exit 1
+            fi
+            # Use a temporary registry login while leaving Compose plugin discovery intact.
+            registry_config="$PWD/$deploy_dir"
+            printf '%s\n' "$GHCR_TOKEN" | DOCKER_CONFIG="$registry_config" docker login ghcr.io \
+              --username "$GHCR_ACTOR" --password-stdin
+            DOCKER_CONFIG="$registry_config" docker pull "$DEPLOY_IMAGE"
+
+            # Locate the existing NestJS PostgreSQL service without loading its .env file.
+            nest_postgres="$(docker ps -q \
+              --filter "label=com.docker.compose.project.working_dir=$HOME/vinaphone-m2m" \
+              --filter "label=com.docker.compose.service=postgres")"
+            case "$nest_postgres" in
+              ''|*[!0-9a-f]*)
+                echo "Expected one running NestJS PostgreSQL container in $HOME/vinaphone-m2m." >&2
+                exit 1
+                ;;
+            esac
+
+            compose_env="$(compose config --environment)"
+            postgres_network="$(printf '%s\n' "$compose_env" | sed -n 's/^POSTGRES_NETWORK=//p')"
+            rust_db_password="$(printf '%s\n' "$compose_env" | sed -n 's/^POSTGRES_PASSWORD=//p')"
+            unset compose_env
+            : "${postgres_network:?Missing POSTGRES_NETWORK}"
+            : "${rust_db_password:?Missing POSTGRES_PASSWORD}"
+            postgres_networks="$(docker inspect --format '{{range $name, $_ := .NetworkSettings.Networks}}{{println $name}}{{end}}' "$nest_postgres")"
+            if ! printf '%s\n' "$postgres_networks" | grep -Fxq -- "$postgres_network"; then
+              echo "POSTGRES_NETWORK must match a Docker network of the NestJS PostgreSQL container." >&2
+              exit 1
+            fi
+
+            RUST_DB_PASSWORD="$rust_db_password" docker exec -i -e RUST_DB_PASSWORD "$nest_postgres" sh -ec '
+              if [ "${POSTGRES_DB:?Missing PostgreSQL database name}" = vinaphone_m2m_rust ]; then
+                echo "The Rust database name matches the NestJS database. Refusing to provision." >&2
+                exit 1
+              fi
+              PGPASSWORD="${POSTGRES_PASSWORD:-}" exec psql -Xw -h /var/run/postgresql \
+                --username "$POSTGRES_USER" --dbname postgres --set ON_ERROR_STOP=1
+            ' < provision-postgres.sql
+            unset rust_db_password
+
+            # A previous release could have stored its data in a dedicated PostgreSQL container.
+            if [ -f .env ] && grep -Eq '^[[:space:]]*(export[[:space:]]+)?POSTGRES_ADMIN_PASSWORD[[:space:]]*=' .env; then
+              if ! compose run --rm -T --no-deps --entrypoint sh api-rust -ec \
+                  'test "$(psql "$DATABASE_URL" -XwAtc "$1")" = t' sh \
+                  "SELECT to_regclass('public._prisma_migrations') IS NOT NULL"; then
+                echo "Verify the shared PostgreSQL connection and restore the previous Rust database before retrying." >&2
+                exit 1
+              fi
+            fi
+
+            compose run --rm -T --no-deps api-rust migrate
+            compose up -d --no-deps api-rust
+
+            attempt=0
+            while [ "$attempt" -lt 30 ]; do
+              # A healthy protected route rejects a request without a JWT.
+              if status="$(curl --silent --connect-timeout 1 --max-time 3 --output /dev/null \
+                  --write-out '%{http_code}' http://127.0.0.1:3001/api/v1/statistics/overview)" \
+                  && [ "$status" = 401 ]; then
+                printf 'DEPLOY_IMAGE=%s\n' "$DEPLOY_IMAGE" > "$deploy_dir/image.env"
+                mv -f -- "$env_file" .env
+                mv -f -- "$deploy_dir/image.env" .env.image
+                echo "Rust API is ready on 127.0.0.1:3001"
+                exit 0
+              fi
+              attempt=$((attempt + 1))
+              sleep 2
+            done
+            echo "Rust readiness check failed. Inspect api-rust logs on EC2." >&2
+            exit 1
