@@ -1,0 +1,3094 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/v1/auth/login": {
+      "post": {
+        "operationId": "AuthController_login",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Trả về token nội bộ access_token"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "Đăng nhập Vinaphone, nhận JWT nội bộ",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/sims": {
+      "get": {
+        "operationId": "SimsController_findAll",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "productCode",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "masterSimCode",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "systemStatus",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ACTIVE",
+                "INACTIVE",
+                "PENDING",
+                "SUSPENDED"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "1=Mới, 2=Chờ xác nhận, 3=Đang hoạt động, 4=Đã hủy, 5=Đã khoá, 6=Chờ huỷ, 7=Chờ thu hồi, 8=Chờ khoá",
+            "schema": {
+              "type": "number",
+              "enum": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ]
+            }
+          },
+          {
+            "name": "vinaphoneStatus",
+            "required": false,
+            "in": "query",
+            "description": "Trạng thái VNPT: 2=Đang hoạt động, 3=Khoá 1 chiều, 4=Khoá 2 chiều, 5=Đã hủy",
+            "schema": {
+              "type": "number",
+              "enum": [
+                2,
+                3,
+                4,
+                5
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Tìm theo SĐT",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "contractCode",
+            "required": false,
+            "in": "query",
+            "description": "Tìm theo mã hợp đồng",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "imsi",
+            "required": false,
+            "in": "query",
+            "description": "Tìm theo IMSI",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "internalImsi",
+            "required": false,
+            "in": "query",
+            "description": "Tìm theo 10 số cuối IMSI nội bộ",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ratingPlanId",
+            "required": false,
+            "in": "query",
+            "description": "Tìm theo gói cước",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "groupName",
+            "required": false,
+            "in": "query",
+            "description": "Tìm theo tên nhóm thuê bao",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "groupId",
+            "required": false,
+            "in": "query",
+            "description": "Lọc theo group UUID(s). Có thể truyền nhiều giá trị.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "simType",
+            "required": false,
+            "in": "query",
+            "description": "Tìm theo loại SIM (0: Sim M2M, 1: eSIM)",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "sogIsOwner",
+            "required": false,
+            "in": "query",
+            "description": "Tìm sim thành viên hoặc chủ nhóm gói cước (SOG)",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "activeDateFrom",
+            "required": false,
+            "in": "query",
+            "description": "Tìm theo ngày kích hoạt từ (activatedDate)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "activeDateTo",
+            "required": false,
+            "in": "query",
+            "description": "Tìm theo ngày kích hoạt đến (activatedDate)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "simCode",
+            "required": false,
+            "in": "query",
+            "description": "Lọc theo ID mã SIM. Có thể truyền nhiều giá trị.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "populates",
+            "required": false,
+            "in": "query",
+            "description": "Tìm sim thành viên hoặc chủ nhóm gói cước (SOG)",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Sort by one or more fields. Format: \"field:asc\" or comma-separated \"field:asc,field2:desc\". Allowed fields: phoneNumber, imsi, internalImsi, status, vinaphoneStatus, simType, usedMB, activatedDate, createdAt.",
+            "schema": {
+              "example": "phoneNumber:asc",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lấy danh sách SIM M2M",
+        "tags": [
+          "sims"
+        ]
+      }
+    },
+    "/api/v1/sims/all": {
+      "get": {
+        "operationId": "SimsController_getAllSims",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang danh sách SIM, bắt đầu từ 1",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Số SIM mỗi trang (tối đa 1000)",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lấy tất cả SIM; truyền page/pageSize để tải theo từng trang có total",
+        "tags": [
+          "sims"
+        ]
+      }
+    },
+    "/api/v1/sims/group/rating-plans": {
+      "get": {
+        "operationId": "SimsController_findAllSimsGroupByRatingPlan",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lấy danh sách SIM theo nhóm gói cước (SOG) và gói cước",
+        "tags": [
+          "sims"
+        ]
+      }
+    },
+    "/api/v1/sims/group-members/{groupId}": {
+      "get": {
+        "operationId": "SimsController_getGroupMembers",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "msisdn",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "internalImsi",
+            "required": false,
+            "in": "query",
+            "description": "Tìm theo 10 số cuối IMSI nội bộ",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "e.g. \"usedMB:desc\"",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "groupId",
+            "required": true,
+            "in": "path",
+            "description": "ID nhóm từ trường sog của Vinaphone",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lấy danh sách thành viên của nhóm gói cước (SOG)",
+        "tags": [
+          "sims"
+        ]
+      }
+    },
+    "/api/v1/sims/{id}": {
+      "get": {
+        "operationId": "SimsController_findDetail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "UUID của SIM",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lấy chi tiết một SIM theo ID",
+        "tags": [
+          "sims"
+        ]
+      },
+      "patch": {
+        "operationId": "SimsController_patchSim",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "UUID của SIM",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchSimDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cập nhật SIM (generic patch)",
+        "tags": [
+          "sims"
+        ]
+      }
+    },
+    "/api/v1/sims/{id}/status": {
+      "patch": {
+        "operationId": "SimsController_updateStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "UUID của SIM",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSimStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cập nhật trạng thái quản lý nội bộ của SIM",
+        "tags": [
+          "sims"
+        ]
+      }
+    },
+    "/api/v1/sims/batch-update-status": {
+      "patch": {
+        "operationId": "SimsController_batchUpdateStatus",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchUpdateSimStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cập nhật trạng thái quản lý nội bộ của nhiều SIM",
+        "tags": [
+          "sims"
+        ]
+      }
+    },
+    "/api/v1/sims/bulk-cancel": {
+      "post": {
+        "operationId": "SimsController_bulkCancelSims",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkCancelSimsByPhoneDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Hủy hàng loạt SIM theo số điện thoại hoặc IMSI nội bộ",
+        "tags": [
+          "sims"
+        ]
+      }
+    },
+    "/api/v1/sims/bulk-reset": {
+      "post": {
+        "operationId": "SimsController_bulkResetSims",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkResetSimsByPhoneDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reset hàng loạt SIM theo số điện thoại hoặc IMSI nội bộ",
+        "tags": [
+          "sims"
+        ]
+      }
+    },
+    "/api/v1/sims/bulk-lock": {
+      "post": {
+        "operationId": "SimsController_bulkLockSims",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkLockSimsByPhoneDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Tạm khoá hàng loạt SIM theo số điện thoại hoặc IMSI nội bộ",
+        "tags": [
+          "sims"
+        ]
+      }
+    },
+    "/api/v1/sims/bulk-pending-cancel": {
+      "post": {
+        "operationId": "SimsController_bulkPendingCancelSims",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkPendingCancelSimsByPhoneDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Chuyển trạng thái Chờ huỷ hàng loạt SIM theo số điện thoại hoặc IMSI nội bộ",
+        "tags": [
+          "sims"
+        ]
+      }
+    },
+    "/api/v1/sims/bulk-pending-lock": {
+      "post": {
+        "operationId": "SimsController_bulkPendingLockSims",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkPendingLockSimsByPhoneDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Chuyển trạng thái Chờ khoá hàng loạt SIM theo số điện thoại hoặc IMSI nội bộ",
+        "tags": [
+          "sims"
+        ]
+      }
+    },
+    "/api/v1/sims/bulk-pending-revoke": {
+      "post": {
+        "operationId": "SimsController_bulkPendingRevokeSims",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkPendingRevokeSimsByPhoneDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Chuyển trạng thái Chờ thu hồi hàng loạt SIM theo số điện thoại hoặc IMSI nội bộ",
+        "tags": [
+          "sims"
+        ]
+      }
+    },
+    "/api/v1/sims/{id}/note": {
+      "patch": {
+        "operationId": "SimsController_updateNote",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "UUID của SIM",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cập nhật ghi chú nội bộ của SIM",
+        "tags": [
+          "sims"
+        ]
+      }
+    },
+    "/api/v1/sims/{id}/first-used-at": {
+      "patch": {
+        "operationId": "SimsController_updateFirstUsedAt",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "UUID của SIM",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFirstUsedAtDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sửa thủ công thời gian kích hoạt",
+        "tags": [
+          "sims"
+        ]
+      }
+    },
+    "/api/v1/master-sims": {
+      "get": {
+        "operationId": "MasterSimsController_findAll",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Tìm theo SĐT/IMSI/IMSI nội bộ/hợp đồng",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "msisdn",
+            "required": false,
+            "in": "query",
+            "description": "Tìm theo số điện thoại",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "imsi",
+            "required": false,
+            "in": "query",
+            "description": "Tìm theo IMSI",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "contractCode",
+            "required": false,
+            "in": "query",
+            "description": "Tìm theo mã hợp đồng",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ratingPlanId",
+            "required": false,
+            "in": "query",
+            "description": "Lọc theo gói cước",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Sắp xếp. Format: \"field:asc\" hoặc \"field:desc\". Allowed: phoneNumber, imsi, internalImsi, ratingPlanName, usedMB, contractCode, simGroups, currentUsedMB, remainingMB.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "month",
+            "required": false,
+            "in": "query",
+            "description": "Tháng dung lượng YYYY-MM; mặc định tháng hiện tại theo GMT+7.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "groupId",
+            "required": false,
+            "in": "query",
+            "description": "Lọc theo nhóm thiết bị (UUID)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "groupName",
+            "required": false,
+            "in": "query",
+            "description": "Tìm theo tên nhóm thiết bị",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Danh sách SIM chủ kèm dung lượng tổng / đã dùng / còn lại",
+        "tags": [
+          "master-sims"
+        ]
+      }
+    },
+    "/api/v1/master-sims/{code}/members": {
+      "get": {
+        "operationId": "MasterSimsController_findMembers",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "description": "Mã SIM chủ",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Danh sách SIM thành viên thuộc SIM chủ",
+        "tags": [
+          "master-sims"
+        ]
+      }
+    },
+    "/api/v1/sims/{phoneNumber}/usage-history": {
+      "get": {
+        "operationId": "UsageHistoryController_getUsageHistory",
+        "parameters": [
+          {
+            "name": "phoneNumber",
+            "required": true,
+            "in": "path",
+            "description": "Số điện thoại SIM",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fromMonth",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2025-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "toMonth",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2025-03",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lịch sử dung lượng theo tháng của một SIM",
+        "tags": [
+          "sims"
+        ]
+      }
+    },
+    "/api/v1/groups": {
+      "get": {
+        "operationId": "GroupsController_findAllWithQuery",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Tìm theo tên nhóm (partial match, không phân biệt hoa thường)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Sắp xếp: \"field:asc\" hoặc \"field:desc\". Các field được hỗ trợ: name, createdAt, totalUsedMB",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Danh sách nhóm SIM",
+        "tags": [
+          "groups"
+        ]
+      },
+      "post": {
+        "operationId": "GroupsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Tạo nhóm SIM mới",
+        "tags": [
+          "groups"
+        ]
+      }
+    },
+    "/api/v1/groups/all": {
+      "get": {
+        "operationId": "GroupsController_findAll",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Danh sách nhóm SIM",
+        "tags": [
+          "groups"
+        ]
+      }
+    },
+    "/api/v1/groups/{id}/sims": {
+      "get": {
+        "operationId": "GroupsController_getSimIds",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Danh sách SIM ID trong nhóm",
+        "tags": [
+          "groups"
+        ]
+      }
+    },
+    "/api/v1/groups/{id}": {
+      "patch": {
+        "operationId": "GroupsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cập nhật nhóm SIM",
+        "tags": [
+          "groups"
+        ]
+      },
+      "delete": {
+        "operationId": "GroupsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Xóa nhóm SIM",
+        "tags": [
+          "groups"
+        ]
+      }
+    },
+    "/api/v1/alerts": {
+      "get": {
+        "operationId": "AlertsController_findAll",
+        "parameters": [
+          {
+            "name": "label",
+            "required": false,
+            "in": "query",
+            "description": "Tìm theo tên cảnh báo",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Lọc theo trạng thái: 1 = Mới, 2 = Đã kiểm tra",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang hiện tại",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Số bản ghi mỗi trang",
+            "schema": {
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Danh sách cấu hình cảnh báo",
+        "tags": [
+          "alerts"
+        ]
+      },
+      "post": {
+        "operationId": "AlertsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAlertDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Tạo cấu hình cảnh báo mới",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
+    "/api/v1/alerts/bulk-check-status": {
+      "post": {
+        "operationId": "AlertsController_bulkCheckStatus",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkCheckStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Đánh dấu hàng loạt cảnh báo là Đã kiểm tra (status 1 → 2)",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
+    "/api/v1/alerts/{id}/toggle-active": {
+      "patch": {
+        "operationId": "AlertsController_toggleActive",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "UUID của AlertConfig",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Bật/tắt cảnh báo",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
+    "/api/v1/alerts/{id}": {
+      "patch": {
+        "operationId": "AlertsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "UUID của AlertConfig",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAlertDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cập nhật cấu hình cảnh báo",
+        "tags": [
+          "alerts"
+        ]
+      },
+      "delete": {
+        "operationId": "AlertsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "UUID của AlertConfig",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Xoá cấu hình cảnh báo",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
+    "/api/v1/alerts/triggered": {
+      "get": {
+        "operationId": "AlertsController_findTriggered",
+        "parameters": [
+          {
+            "name": "groupId",
+            "required": false,
+            "in": "query",
+            "description": "Lọc theo nhóm thiết bị (UUID)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "simCodeLabel",
+            "required": false,
+            "in": "query",
+            "description": "Lọc theo mã SIM",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Sắp xếp, ví dụ: usedMB:asc | usedMB:desc",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "alertLabel",
+            "required": false,
+            "in": "query",
+            "description": "Lọc theo tên cảnh báo",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Danh sách SIM đang vượt ngưỡng cảnh báo (chưa kiểm tra)",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
+    "/api/v1/alerts/triggered/bulk-check": {
+      "post": {
+        "operationId": "AlertsController_bulkCheckAlerts",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkCheckDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Đánh dấu hàng loạt SIM đã kiểm tra theo số điện thoại",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
+    "/api/v1/alerts/triggered/{simId}/{alertId}/check": {
+      "patch": {
+        "operationId": "AlertsController_updateCheck",
+        "parameters": [
+          {
+            "name": "simId",
+            "required": true,
+            "in": "path",
+            "description": "UUID của SIM",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "alertId",
+            "required": true,
+            "in": "path",
+            "description": "UUID của AlertConfig",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAlertCheckDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Đánh dấu cảnh báo đã được kiểm tra",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
+    "/api/v1/sync/status": {
+      "get": {
+        "operationId": "SyncController_getStatus",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Sync"
+        ]
+      }
+    },
+    "/api/v1/sync/events": {
+      "get": {
+        "operationId": "SyncController_getStatusEvents",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Sync"
+        ]
+      }
+    },
+    "/api/v1/sync/sims": {
+      "post": {
+        "operationId": "SyncController_triggerSims",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Trigger SIM sync from Vinaphone API",
+        "tags": [
+          "Sync"
+        ]
+      }
+    },
+    "/api/v1/sync/rating-plans": {
+      "post": {
+        "operationId": "SyncController_triggerRatingPlans",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Trigger rating plan sync from Vinaphone API",
+        "tags": [
+          "Sync"
+        ]
+      }
+    },
+    "/api/v1/sync/group-sims": {
+      "post": {
+        "operationId": "SyncController_triggerGroupSims",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Trigger group SIM sync from Vinaphone API",
+        "tags": [
+          "Sync"
+        ]
+      }
+    },
+    "/api/v1/sync/monthly-usage": {
+      "post": {
+        "operationId": "SyncController_triggerMonthlyUsage",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Trigger monthly usage sync (detail-plan). Rate-limited — run manually.",
+        "tags": [
+          "Sync"
+        ]
+      }
+    },
+    "/api/v1/sync/runs": {
+      "post": {
+        "operationId": "SyncRunsController_start",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartSyncRunDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Sync runs"
+        ]
+      },
+      "get": {
+        "operationId": "SyncRunsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Sync runs"
+        ]
+      }
+    },
+    "/api/v1/sync/runs/events": {
+      "get": {
+        "operationId": "SyncRunsController_events",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Sync runs"
+        ]
+      }
+    },
+    "/api/v1/sync/runs/{runId}": {
+      "get": {
+        "operationId": "SyncRunsController_detail",
+        "parameters": [
+          {
+            "name": "runId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Sync runs"
+        ]
+      }
+    },
+    "/api/v1/sync/runs/{runId}/issues": {
+      "get": {
+        "operationId": "SyncRunsController_issues",
+        "parameters": [
+          {
+            "name": "runId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Sync runs"
+        ]
+      }
+    },
+    "/api/v1/sync/runs/{runId}/retry": {
+      "post": {
+        "operationId": "SyncRunsController_retry",
+        "parameters": [
+          {
+            "name": "runId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Sync runs"
+        ]
+      }
+    },
+    "/api/v1/rating-plans": {
+      "get": {
+        "operationId": "RatingPlanController_findAll",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Tìm theo tên gói cước",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lấy danh sách gói cước",
+        "tags": [
+          "rating-plans"
+        ]
+      }
+    },
+    "/api/v1/rating-plans/{id}": {
+      "get": {
+        "operationId": "RatingPlanController_findById",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lấy thông tin gói cước theo ID",
+        "tags": [
+          "rating-plans"
+        ]
+      }
+    },
+    "/api/v1/sim-group": {
+      "get": {
+        "operationId": "SimGroupController_getSimGroups",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Tìm theo tên nhóm",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lấy danh sách nhóm thuê bao",
+        "tags": [
+          "sim-group"
+        ]
+      }
+    },
+    "/api/v1/contracts": {
+      "get": {
+        "operationId": "ContractsController_findAll",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "populate",
+            "required": false,
+            "in": "query",
+            "description": "Populate fields, e.g. ['sims']",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Sort by fields, e.g. 'createdAt:desc,code:asc'",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "contractCode",
+            "required": false,
+            "in": "query",
+            "description": "Filter by contract code (partial match)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lấy danh sách hợp đồng",
+        "tags": [
+          "Contracts"
+        ]
+      }
+    },
+    "/api/v1/contracts/{id}": {
+      "get": {
+        "operationId": "ContractsController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID của hợp đồng",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lấy thông tin chi tiết hợp đồng",
+        "tags": [
+          "Contracts"
+        ]
+      }
+    },
+    "/api/v1/statistics/overview": {
+      "get": {
+        "operationId": "DashboardController_getOverview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Dashboard"
+        ]
+      }
+    },
+    "/api/v1/sim-codes": {
+      "get": {
+        "operationId": "SimCodesController_findAll",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Danh sách mã SIM (phân trang + search)",
+        "tags": [
+          "sim-codes"
+        ]
+      },
+      "post": {
+        "operationId": "SimCodesController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSimCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Tạo mã SIM mới",
+        "tags": [
+          "sim-codes"
+        ]
+      }
+    },
+    "/api/v1/sim-codes/{id}/sims": {
+      "get": {
+        "operationId": "SimCodesController_getSimIds",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Danh sách SIM ID thuộc mã SIM",
+        "tags": [
+          "sim-codes"
+        ]
+      }
+    },
+    "/api/v1/sim-codes/{id}/sims-detail": {
+      "get": {
+        "operationId": "SimCodesController_getSimsDetail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Danh sách SIM chi tiết (phân trang + sort)",
+        "tags": [
+          "sim-codes"
+        ]
+      }
+    },
+    "/api/v1/sim-codes/{id}": {
+      "get": {
+        "operationId": "SimCodesController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Chi tiết mã SIM",
+        "tags": [
+          "sim-codes"
+        ]
+      },
+      "patch": {
+        "operationId": "SimCodesController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSimCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cập nhật mã SIM",
+        "tags": [
+          "sim-codes"
+        ]
+      },
+      "delete": {
+        "operationId": "SimCodesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Xoá mã SIM",
+        "tags": [
+          "sim-codes"
+        ]
+      }
+    },
+    "/api/v1/ai/conversations": {
+      "post": {
+        "operationId": "AiController_create",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "ai"
+        ]
+      },
+      "get": {
+        "operationId": "AiController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/ai/conversations/{id}": {
+      "get": {
+        "operationId": "AiController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "ai"
+        ]
+      },
+      "patch": {
+        "operationId": "AiController_archive",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiArchiveDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "ai"
+        ]
+      },
+      "delete": {
+        "operationId": "AiController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/ai/conversations/{id}/messages": {
+      "post": {
+        "operationId": "AiController_send",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiMessageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/ai/conversations/{id}/messages/{messageId}/results/{resultId}": {
+      "get": {
+        "operationId": "AiController_result",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "messageId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "resultId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/ai/conversations/{id}/messages/stream": {
+      "post": {
+        "operationId": "AiController_stream",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiMessageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/ai/conversations/{id}/imports": {
+      "post": {
+        "operationId": "AiController_import",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "ai"
+        ]
+      },
+      "get": {
+        "operationId": "AiController_listImports",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/ai/actions/{id}": {
+      "get": {
+        "operationId": "AiController_action",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/ai/actions/{id}/confirm": {
+      "post": {
+        "operationId": "AiController_confirm",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/ai/actions/{id}/cancel": {
+      "post": {
+        "operationId": "AiController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/ai/actions/{id}/export": {
+      "post": {
+        "operationId": "AiController_export",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "ai"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "Vinaphone M2M API",
+    "description": "API gateway cho hệ thống quản lý SIM M2M",
+    "version": "1.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "LoginDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "user@vinaphone.vn"
+          },
+          "password": {
+            "type": "string",
+            "example": "your_password"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "UpdateSimStatusDto": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "confirm",
+              "reset",
+              "cancel",
+              "lock",
+              "pending_cancel",
+              "pending_lock",
+              "pending_revoke"
+            ]
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "BatchUpdateSimStatusDto": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "description": "Trạng thái cần chuyển cho danh sách SIM"
+          }
+        },
+        "required": [
+          "ids",
+          "status"
+        ]
+      },
+      "BulkCancelSimsByPhoneDto": {
+        "type": "object",
+        "properties": {
+          "numbers": {
+            "description": "Danh sách số điện thoại hoặc IMSI nội bộ (10 số cuối) cần thao tác",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "imsis": {
+            "description": "Payload cũ, giữ tương thích: danh sách IMSI nội bộ (10 số cuối)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "BulkResetSimsByPhoneDto": {
+        "type": "object",
+        "properties": {
+          "numbers": {
+            "description": "Danh sách số điện thoại hoặc IMSI nội bộ (10 số cuối) cần thao tác",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "imsis": {
+            "description": "Payload cũ, giữ tương thích: danh sách IMSI nội bộ (10 số cuối)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "BulkLockSimsByPhoneDto": {
+        "type": "object",
+        "properties": {
+          "numbers": {
+            "description": "Danh sách số điện thoại hoặc IMSI nội bộ (10 số cuối) cần thao tác",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "imsis": {
+            "description": "Payload cũ, giữ tương thích: danh sách IMSI nội bộ (10 số cuối)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "BulkPendingCancelSimsByPhoneDto": {
+        "type": "object",
+        "properties": {
+          "numbers": {
+            "description": "Danh sách số điện thoại hoặc IMSI nội bộ (10 số cuối) cần thao tác",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "imsis": {
+            "description": "Payload cũ, giữ tương thích: danh sách IMSI nội bộ (10 số cuối)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "BulkPendingLockSimsByPhoneDto": {
+        "type": "object",
+        "properties": {
+          "numbers": {
+            "description": "Danh sách số điện thoại hoặc IMSI nội bộ (10 số cuối) cần thao tác",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "imsis": {
+            "description": "Payload cũ, giữ tương thích: danh sách IMSI nội bộ (10 số cuối)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "BulkPendingRevokeSimsByPhoneDto": {
+        "type": "object",
+        "properties": {
+          "numbers": {
+            "description": "Danh sách số điện thoại hoặc IMSI nội bộ (10 số cuối) cần thao tác",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "imsis": {
+            "description": "Payload cũ, giữ tương thích: danh sách IMSI nội bộ (10 số cuối)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "UpdateNoteDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "description": "Ghi chú nội bộ",
+            "maxLength": 500
+          }
+        }
+      },
+      "UpdateFirstUsedAtDto": {
+        "type": "object",
+        "properties": {
+          "firstUsedAt": {
+            "type": "string",
+            "example": "2025-03-01 08:00",
+            "description": "Format: YYYY-MM-DD HH:mm"
+          }
+        },
+        "required": [
+          "firstUsedAt"
+        ]
+      },
+      "PatchSimDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "CreateGroupDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Tên nhóm",
+            "maxLength": 100
+          },
+          "description": {
+            "type": "string",
+            "description": "Mô tả nhóm"
+          },
+          "simIds": {
+            "description": "Danh sách SIM ID trong nhóm",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "simIdentifiers": {
+            "description": "Danh sách số điện thoại hoặc IMSI nội bộ (10 số cuối) của SIM trong nhóm",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "UpdateGroupDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Tên nhóm",
+            "maxLength": 100
+          },
+          "description": {
+            "type": "string",
+            "description": "Mô tả nhóm"
+          },
+          "simIds": {
+            "description": "Danh sách SIM ID trong nhóm (ghi đè toàn bộ)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "simIdentifiers": {
+            "description": "Danh sách số điện thoại hoặc IMSI nội bộ (10 số cuối) của SIM trong nhóm",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "CreateAlertDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "Tên hiển thị cho cảnh báo"
+          },
+          "thresholdMB": {
+            "type": "number",
+            "description": "Ngưỡng dung lượng (MB)"
+          },
+          "simId": {
+            "type": "string",
+            "description": "UUID của SIM (nếu áp dụng cho 1 SIM)"
+          },
+          "groupId": {
+            "type": "string",
+            "description": "UUID nhóm thiết bị (nếu áp dụng cho nhóm)"
+          },
+          "productCode": {
+            "type": "string",
+            "description": "Mã sản phẩm (nếu áp dụng cho mã SP)"
+          },
+          "ratingPlanId": {
+            "type": "number",
+            "description": "ID gói cước (nếu áp dụng cho gói cước)"
+          },
+          "simCodeLabel": {
+            "type": "string",
+            "description": "Mã SIM (nếu áp dụng cho nhóm mã SIM)"
+          },
+          "status": {
+            "type": "number",
+            "description": "1 = Mới, 2 = Đã kiểm tra",
+            "default": 1
+          }
+        },
+        "required": [
+          "label",
+          "thresholdMB"
+        ]
+      },
+      "BulkCheckStatusDto": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "description": "Danh sách UUID của AlertConfig cần đánh dấu Đã kiểm tra",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ]
+      },
+      "UpdateAlertDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "Tên hiển thị cho cảnh báo"
+          },
+          "thresholdMB": {
+            "type": "number",
+            "description": "Ngưỡng dung lượng (MB)"
+          },
+          "simId": {
+            "type": "string",
+            "description": "UUID của SIM (nếu áp dụng cho 1 SIM)"
+          },
+          "groupId": {
+            "type": "string",
+            "description": "UUID nhóm thiết bị (nếu áp dụng cho nhóm)"
+          },
+          "productCode": {
+            "type": "string",
+            "description": "Mã sản phẩm (nếu áp dụng cho mã SP)"
+          },
+          "ratingPlanId": {
+            "type": "number",
+            "description": "ID gói cước (nếu áp dụng cho gói cước)"
+          },
+          "simCodeLabel": {
+            "type": "string",
+            "description": "Mã SIM (nếu áp dụng cho nhóm mã SIM)"
+          },
+          "status": {
+            "type": "number",
+            "description": "1 = Mới, 2 = Đã kiểm tra",
+            "default": 1
+          }
+        }
+      },
+      "BulkCheckDto": {
+        "type": "object",
+        "properties": {
+          "phoneNumbers": {
+            "description": "Danh sách số điện thoại cần đánh dấu đã kiểm tra",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "phoneNumbers"
+        ]
+      },
+      "UpdateAlertCheckDto": {
+        "type": "object",
+        "properties": {
+          "checked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "checked"
+        ]
+      },
+      "StartSyncRunDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "CreateSimCodeDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "UpdateSimCodeDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "AiMessageDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "AiArchiveDto": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  }
+}
