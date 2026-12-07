@@ -23,8 +23,12 @@ services:
       - "127.0.0.1:3001:3000"
     networks:
       - postgres_shared
+      - edge
 
 networks:
   postgres_shared:
     external: true
     name: "${POSTGRES_NETWORK:?set POSTGRES_NETWORK}"
+  edge:
+    external: true
+    name: vinaphone-edge

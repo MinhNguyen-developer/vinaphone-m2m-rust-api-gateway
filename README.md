@@ -63,6 +63,11 @@ flowchart LR
 
 ## Cấu hình triển khai
 
+Khi deploy bằng Compose trên EC2, chuẩn bị network ngoài `vinaphone-edge`
+từ repo `vinaphone-m2m-infra`. Rust nhận request qua network này và vẫn
+dùng network `POSTGRES_NETWORK` để kết nối PostgreSQL. Proxy công khai
+đưa `/rust/api/v1/` vào Rust, còn cổng `3001` trên EC2 phục vụ loopback.
+
 | Biến | Vai trò |
 | --- | --- |
 | `DATABASE_URL` | Kết nối PostgreSQL. Giữ nguyên DB khi đổi backend và kiểm tra trên bản sao trước khi chuyển traffic. |
