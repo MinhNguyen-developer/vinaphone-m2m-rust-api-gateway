@@ -2,12 +2,8 @@ name: Deploy Rust
 
 on:
   workflow_dispatch:
-  pull_request_target:
+  push:
     branches: [main]
-    types: [closed]
-
-env:
-  DEPLOY_SHA: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
 
 concurrency:
   group: vinaphone-rust-api-gateway
@@ -17,47 +13,66 @@ permissions:
   contents: read
 
 jobs:
-  build-and-push:
-    name: Build and publish Rust image
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
+  verify-merge:
+    name: Verify merged pull request
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       actions: read
       checks: read
       contents: read
-      packages: write
       pull-requests: read
-    env:
-      EC2_PLATFORM: ${{ vars.EC2_PLATFORM || 'linux/amd64' }}
     outputs:
-      image: ${{ steps.image.outputs.repository }}@${{ steps.publish.outputs.digest }}
-
+      deploy: ${{ steps.verify.outputs.deploy }}
     steps:
       - name: Require Rust CI to pass before merge
-        if: github.event_name == 'pull_request_target'
+        id: verify
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_MERGED_AT: ${{ github.event.pull_request.merged_at }}
         run: |
-          checks="$(gh pr checks "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
+          pull_requests="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls")"
+          merge="$(jq -r --arg sha "$GITHUB_SHA" '
+            first(.[][] | select(.base.ref == "main" and .merge_commit_sha == $sha and .merged_at != null))
+            | [.number, .merged_at] | @tsv
+          ' <<< "$pull_requests")"
+          read -r pr_number merged_at <<< "$merge"
+          if [ -z "$pr_number" ]; then
+            echo "The main branch update has no matching merged pull request."
+            exit 0
+          fi
+
+          checks="$(gh pr checks "$pr_number" --repo "$GITHUB_REPOSITORY" \
             --json name,workflow,state,completedAt)"
-          if ! jq -e --arg merged_at "$PR_MERGED_AT" '
+          if ! jq -e --arg merged_at "$merged_at" '
             map(select(.name == "Rust CI" and .workflow == "CI"))
             | length > 0 and all(.[];
                 .state == "SUCCESS" and
                 (.completedAt // "") != "" and
                 .completedAt <= $merged_at)
           ' <<< "$checks" >/dev/null; then
-            echo "::error::Rust CI must have passed before PR #$PR_NUMBER was merged."
+            echo "::error::Rust CI must have passed before PR #$pr_number was merged."
             exit 1
           fi
+          echo "Rust CI passed before PR #$pr_number was merged."
+          echo "deploy=true" >> "$GITHUB_OUTPUT"
 
+  build-and-push:
+    name: Build and publish Rust image
+    needs: verify-merge
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || (needs.verify-merge.result == 'success' && needs.verify-merge.outputs.deploy == 'true')) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      EC2_PLATFORM: ${{ vars.EC2_PLATFORM || 'linux/amd64' }}
+    outputs:
+      image: ${{ steps.image.outputs.repository }}@${{ steps.publish.outputs.digest }}
+
+    steps:
       - name: Checkout
         uses: actions/checkout@v6
-        with:
-          ref: ${{ env.DEPLOY_SHA }}
 
       - name: Set image and platform
         id: image
@@ -93,7 +108,7 @@ jobs:
           context: .
           platforms: ${{ env.EC2_PLATFORM }}
           push: true
-          tags: ${{ steps.image.outputs.repository }}:sha-${{ env.DEPLOY_SHA }}
+          tags: ${{ steps.image.outputs.repository }}:sha-${{ github.sha }}
           labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -110,8 +125,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
-        with:
-          ref: ${{ env.DEPLOY_SHA }}
 
       - name: Check production deployment configuration
         shell: bash
