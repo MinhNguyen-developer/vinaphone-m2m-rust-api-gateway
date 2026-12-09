@@ -141,6 +141,7 @@ jobs:
               echo "Compose validation failed. Check ENV_FILE syntax and required variables." >&2
               exit 1
             fi
+            docker network inspect vinaphone-edge >/dev/null
             # Use a temporary registry login while leaving Compose plugin discovery intact.
             registry_config="$PWD/$deploy_dir"
             printf '%s\n' "$GHCR_TOKEN" | DOCKER_CONFIG="$registry_config" docker login ghcr.io \
@@ -202,6 +203,10 @@ jobs:
                 printf 'DEPLOY_IMAGE=%s\n' "$DEPLOY_IMAGE" > "$deploy_dir/image.env"
                 mv -f -- "$env_file" .env
                 mv -f -- "$deploy_dir/image.env" .env.image
+                refresh="$HOME/vinaphone-m2m-observability/reconcile-alloy.sh"
+                if [ -f "$refresh" ] && ! sh "$refresh"; then
+                  echo "Warning: update the Alloy log sources after this deploy." >&2
+                fi
                 echo "Rust API is ready on 127.0.0.1:3001"
                 exit 0
               fi
