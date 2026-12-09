@@ -2,6 +2,12 @@ name: Deploy Rust
 
 on:
   workflow_dispatch:
+  pull_request_target:
+    branches: [main]
+    types: [closed]
+
+env:
+  DEPLOY_SHA: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
 
 concurrency:
   group: vinaphone-rust-api-gateway
@@ -13,18 +19,45 @@ permissions:
 jobs:
   build-and-push:
     name: Build and publish Rust image
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     permissions:
+      actions: read
+      checks: read
       contents: read
       packages: write
+      pull-requests: read
     env:
       EC2_PLATFORM: ${{ vars.EC2_PLATFORM || 'linux/amd64' }}
     outputs:
       image: ${{ steps.image.outputs.repository }}@${{ steps.publish.outputs.digest }}
 
     steps:
+      - name: Require Rust CI to pass before merge
+        if: github.event_name == 'pull_request_target'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_MERGED_AT: ${{ github.event.pull_request.merged_at }}
+        run: |
+          checks="$(gh pr checks "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --json name,workflow,state,completedAt)"
+          if ! jq -e --arg merged_at "$PR_MERGED_AT" '
+            map(select(.name == "Rust CI" and .workflow == "CI"))
+            | length > 0 and all(.[];
+                .state == "SUCCESS" and
+                (.completedAt // "") != "" and
+                .completedAt <= $merged_at)
+          ' <<< "$checks" >/dev/null; then
+            echo "::error::Rust CI must have passed before PR #$PR_NUMBER was merged."
+            exit 1
+          fi
+
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
 
       - name: Set image and platform
         id: image
@@ -60,7 +93,7 @@ jobs:
           context: .
           platforms: ${{ env.EC2_PLATFORM }}
           push: true
-          tags: ${{ steps.image.outputs.repository }}:sha-${{ github.sha }}
+          tags: ${{ steps.image.outputs.repository }}:sha-${{ env.DEPLOY_SHA }}
           labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -77,6 +110,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
 
       - name: Check production deployment configuration
         shell: bash
