@@ -63,10 +63,13 @@ flowchart LR
 
 ## Cấu hình triển khai
 
-Khi deploy bằng Compose trên EC2, chuẩn bị network ngoài `vinaphone-edge`
-từ repo `vinaphone-m2m-infra`. Rust nhận request qua network này và vẫn
-dùng network `POSTGRES_NETWORK` để kết nối PostgreSQL. Proxy công khai
-đưa `/rust/api/v1/` vào Rust, còn cổng `3001` trên EC2 phục vụ loopback.
+Khi deploy trên EC2, tạo network ngoài `vinaphone-edge` cho Nginx và Rust.
+PostgreSQL chạy riêng trên network `vinaphone-postgres` dưới tên service `postgres`.
+Khôi phục DB `vinaphone_m2m_rust` trước khi deploy. Workflow lấy mật khẩu user
+`vinaphone_rust` từ `POSTGRES_PASSWORD` trong `~/vinaphone-m2m-postgres/.env` trên EC2.
+Nginx chuyển `/api/v1/` vào Rust, còn cổng `3001` trên EC2 phục vụ loopback.
+Đặt `FRONTEND_URL`, khóa JWT và khóa mã hóa trong secret `ENV_FILE`. Để
+`JOBS_ENABLED=false` trong lúc kiểm tra chuyển giao.
 
 | Biến | Vai trò |
 | --- | --- |

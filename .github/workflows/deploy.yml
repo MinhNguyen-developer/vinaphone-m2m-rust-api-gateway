@@ -148,7 +148,7 @@ jobs:
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           fingerprint: ${{ secrets.EC2_HOST_FINGERPRINT }}
-          source: deploy/docker-compose.prod.yml,deploy/provision-postgres.sql
+          source: deploy/docker-compose.prod.yml
           target: /home/${{ secrets.EC2_USER }}/vinaphone-rust-api-gateway
           strip_components: 1
           overwrite: true
@@ -177,7 +177,20 @@ jobs:
             deploy_dir="$(mktemp -d .deploy.XXXXXX)"
             trap 'rm -rf -- "$deploy_dir"' EXIT
             env_file="$deploy_dir/.env"
-            printf '%s\n' "$ENV_FILE_CONTENT" > "$env_file"
+            # The restored database is provisioned independently on this host.
+            postgres_env="$HOME/vinaphone-m2m-postgres/.env"
+            if [ ! -r "$postgres_env" ]; then
+              echo "PostgreSQL configuration is missing on the target EC2." >&2
+              exit 1
+            fi
+            postgres_password="$(sed -n 's/^POSTGRES_PASSWORD=//p' "$postgres_env")"
+            case "$postgres_password" in
+              ''|*[!0-9a-f]*) echo "Invalid Rust PostgreSQL password in the host configuration." >&2; exit 1 ;;
+            esac
+            printf '%s\n' "$ENV_FILE_CONTENT" \
+              | sed -E '/^[[:space:]]*(export[[:space:]]+)?POSTGRES_PASSWORD[[:space:]]*=/d' > "$env_file"
+            printf '\nPOSTGRES_PASSWORD=%s\n' "$postgres_password" >> "$env_file"
+            unset postgres_password
             unset ENV_FILE_CONTENT
 
             compose() {
@@ -190,53 +203,18 @@ jobs:
               exit 1
             fi
             docker network inspect vinaphone-edge >/dev/null
+            docker network inspect vinaphone-postgres >/dev/null
             # Use a temporary registry login while leaving Compose plugin discovery intact.
             registry_config="$PWD/$deploy_dir"
             printf '%s\n' "$GHCR_TOKEN" | DOCKER_CONFIG="$registry_config" docker login ghcr.io \
               --username "$GHCR_ACTOR" --password-stdin
             DOCKER_CONFIG="$registry_config" docker pull "$DEPLOY_IMAGE"
 
-            # Locate the existing NestJS PostgreSQL service without loading its .env file.
-            nest_postgres="$(docker ps -q \
-              --filter "label=com.docker.compose.project.working_dir=$HOME/vinaphone-m2m" \
-              --filter "label=com.docker.compose.service=postgres")"
-            case "$nest_postgres" in
-              ''|*[!0-9a-f]*)
-                echo "Expected one running NestJS PostgreSQL container in $HOME/vinaphone-m2m." >&2
-                exit 1
-                ;;
-            esac
-
-            compose_env="$(compose config --environment)"
-            postgres_network="$(printf '%s\n' "$compose_env" | sed -n 's/^POSTGRES_NETWORK=//p')"
-            rust_db_password="$(printf '%s\n' "$compose_env" | sed -n 's/^POSTGRES_PASSWORD=//p')"
-            unset compose_env
-            : "${postgres_network:?Missing POSTGRES_NETWORK}"
-            : "${rust_db_password:?Missing POSTGRES_PASSWORD}"
-            postgres_networks="$(docker inspect --format '{{range $name, $_ := .NetworkSettings.Networks}}{{println $name}}{{end}}' "$nest_postgres")"
-            if ! printf '%s\n' "$postgres_networks" | grep -Fxq -- "$postgres_network"; then
-              echo "POSTGRES_NETWORK must match a Docker network of the NestJS PostgreSQL container." >&2
+            if ! compose run --rm -T --no-deps --entrypoint sh api-rust -ec \
+              'test "$(psql "$DATABASE_URL" -XwAtc "$1")" = t' sh \
+              "SELECT to_regclass('public._prisma_migrations') IS NOT NULL AND to_regclass('public.sims') IS NOT NULL"; then
+              echo "Restore the production database on this EC2 before deploying Rust." >&2
               exit 1
-            fi
-
-            RUST_DB_PASSWORD="$rust_db_password" docker exec -i -e RUST_DB_PASSWORD "$nest_postgres" sh -ec '
-              if [ "${POSTGRES_DB:?Missing PostgreSQL database name}" = vinaphone_m2m_rust ]; then
-                echo "The Rust database name matches the NestJS database. Refusing to provision." >&2
-                exit 1
-              fi
-              PGPASSWORD="${POSTGRES_PASSWORD:-}" exec psql -Xw -h /var/run/postgresql \
-                --username "$POSTGRES_USER" --dbname postgres --set ON_ERROR_STOP=1
-            ' < provision-postgres.sql
-            unset rust_db_password
-
-            # A previous release could have stored its data in a dedicated PostgreSQL container.
-            if [ -f .env ] && grep -Eq '^[[:space:]]*(export[[:space:]]+)?POSTGRES_ADMIN_PASSWORD[[:space:]]*=' .env; then
-              if ! compose run --rm -T --no-deps --entrypoint sh api-rust -ec \
-                  'test "$(psql "$DATABASE_URL" -XwAtc "$1")" = t' sh \
-                  "SELECT to_regclass('public._prisma_migrations') IS NOT NULL"; then
-                echo "Verify the shared PostgreSQL connection and restore the previous Rust database before retrying." >&2
-                exit 1
-              fi
             fi
 
             compose run --rm -T --no-deps api-rust migrate
