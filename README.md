@@ -68,8 +68,10 @@ PostgreSQL chạy riêng trên network `vinaphone-postgres` dưới tên service
 Khôi phục DB `vinaphone_m2m_rust` trước khi deploy. Workflow lấy mật khẩu user
 `vinaphone_rust` từ `POSTGRES_PASSWORD` trong `~/vinaphone-m2m-postgres/.env` trên EC2.
 Nginx chuyển `/api/v1/` vào Rust, còn cổng `3001` trên EC2 phục vụ loopback.
-Đặt `FRONTEND_URL`, khóa JWT và khóa mã hóa trong secret `ENV_FILE`. Để
-`JOBS_ENABLED=false` trong lúc kiểm tra chuyển giao.
+Đặt khóa JWT và khóa mã hóa trong secret `ENV_FILE`. Compose mặc định dùng
+origin `https://vinaphone-m2m.vercel.app`. Đặt `PRODUCTION_FRONTEND_URL`
+trong `ENV_FILE` khi cần dùng domain production khác. Để `JOBS_ENABLED=false`
+trong lúc kiểm tra chuyển giao.
 
 | Biến | Vai trò |
 | --- | --- |
