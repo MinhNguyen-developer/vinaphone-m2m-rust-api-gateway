@@ -1,13 +1,9 @@
-use std::{
-    collections::{BTreeMap, HashSet},
-    sync::LazyLock,
-    time::Instant,
-};
+use std::{collections::HashSet, sync::LazyLock, time::Instant};
 
 use axum::http::StatusCode;
 use chrono::{DateTime, Datelike, Utc};
-use futures_util::StreamExt;
 use regex::Regex;
+use rig::providers::openai::responses_api::ResponsesToolDefinition;
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
@@ -202,13 +198,30 @@ fn command_schema() -> Value {
     object(json!({"command":{"anyOf":options}}), &["command"])
 }
 
-static TOOLS: LazyLock<Value> = LazyLock::new(|| {
-    json!([
-        {"type":"function","name":"search_resources","description":"Tìm SIM/nhóm/mã SIM với bộ lọc và phân trang. rows chỉ chứa tối đa 5 mẫu.","parameters":query_schema(false),"strict":false},
-        {"type":"function","name":"query_statistics","description":"Đếm và thống kê dung lượng của tài khoản. Khi thiếu tháng vẫn gọi với metric monthlyUsage và bỏ month để backend tạo câu hỏi tháng. Dữ liệu SIM chủ được tách riêng.","parameters":query_schema(true),"strict":false},
-        {"type":"function","name":"export_columns","description":"Danh sách các cột có thể xuất. Gọi khi cần user chọn cột.","parameters":object(json!({}),&[]),"strict":false},
-        {"type":"function","name":"prepare_action","description":"Chỉ chuẩn bị preview cần user xác nhận.","parameters":command_schema(),"strict":false}
-    ])
+static TOOLS: LazyLock<[ResponsesToolDefinition; 4]> = LazyLock::new(|| {
+    let tool = ResponsesToolDefinition::function;
+    [
+        tool(
+            "search_resources",
+            "Tìm SIM/nhóm/mã SIM với bộ lọc và phân trang. rows chỉ chứa tối đa 5 mẫu.",
+            query_schema(false),
+        ),
+        tool(
+            "query_statistics",
+            "Đếm và thống kê dung lượng của tài khoản. Khi thiếu tháng vẫn gọi với metric monthlyUsage và bỏ month để backend tạo câu hỏi tháng. Dữ liệu SIM chủ được tách riêng.",
+            query_schema(true),
+        ),
+        tool(
+            "export_columns",
+            "Danh sách các cột có thể xuất. Gọi khi cần user chọn cột.",
+            object(json!({}), &[]),
+        ),
+        tool(
+            "prepare_action",
+            "Chỉ chuẩn bị preview cần user xác nhận.",
+            command_schema(),
+        ),
+    ]
 });
 
 struct Activity<'a> {
@@ -246,221 +259,8 @@ fn model_error() -> ApiError {
     ApiError::with_status(StatusCode::BAD_GATEWAY, MODEL_ERROR)
 }
 
-#[derive(Default)]
-struct Item {
-    value: Value,
-    arguments: String,
-}
-
-#[derive(Default)]
-struct ModelOutput {
-    text: String,
-    output: Vec<Value>,
-    items: BTreeMap<i64, Item>,
-    complete: bool,
-    input_tokens: u64,
-    output_tokens: u64,
-}
-
-impl ModelOutput {
-    fn record_text(&mut self, new: &str, emit: Option<&Emitter>) {
-        let available = 6000usize.saturating_sub(self.text.encode_utf16().count());
-        let new = cap_text(new, available);
-        self.text.push_str(new);
-        if !new.is_empty()
-            && let Some(emit) = emit
-        {
-            emit.emit(json!({"type":"text","text":new}));
-        }
-    }
-
-    fn response(&mut self, response: &Value, emit: Option<&Emitter>) -> ApiResult<()> {
-        if response["status"].as_str() != Some("completed") {
-            return Err(model_error());
-        }
-        self.complete = true;
-        self.input_tokens = response["usage"]["input_tokens"].as_u64().unwrap_or(0);
-        self.output_tokens = response["usage"]["output_tokens"].as_u64().unwrap_or(0);
-        self.output = response["output"].as_array().cloned().unwrap_or_default();
-        if self.text.is_empty() {
-            let text = self
-                .output
-                .iter()
-                .filter(|item| item["type"] == "message")
-                .flat_map(|item| item["content"].as_array().into_iter().flatten())
-                .filter(|part| part["type"] == "output_text")
-                .filter_map(|part| part["text"].as_str())
-                .collect::<String>();
-            self.record_text(&text, emit);
-        }
-        Ok(())
-    }
-
-    fn event(&mut self, frame: &str, emit: Option<&Emitter>) -> ApiResult<()> {
-        if frame == "[DONE]" || frame.is_empty() {
-            return Ok(());
-        }
-        let value: Value = serde_json::from_str(frame).map_err(|_| model_error())?;
-        let index = value["output_index"].as_i64().unwrap_or(0);
-        match value["type"].as_str() {
-            Some("response.output_text.delta") => {
-                if let Some(delta) = value["delta"].as_str() {
-                    self.record_text(delta, emit);
-                }
-            }
-            Some("response.output_item.added" | "response.output_item.done") => {
-                let item = self.items.entry(index).or_default();
-                item.value = value["item"].clone();
-                if let Some(full) = item.value["arguments"]
-                    .as_str()
-                    .filter(|argument| !argument.is_empty())
-                {
-                    item.arguments = full.to_owned();
-                }
-            }
-            Some("response.function_call_arguments.delta") => {
-                if let Some(delta) = value["delta"].as_str() {
-                    self.items
-                        .entry(index)
-                        .or_default()
-                        .arguments
-                        .push_str(delta);
-                }
-            }
-            Some("response.function_call_arguments.done") => {
-                if let Some(full) = value["arguments"].as_str() {
-                    self.items.entry(index).or_default().arguments = full.to_owned();
-                }
-            }
-            Some("response.completed") => self.response(&value["response"], emit)?,
-            Some("response.failed" | "response.incomplete" | "error") => return Err(model_error()),
-            _ => {}
-        }
-        Ok(())
-    }
-
-    fn finish(mut self) -> ApiResult<Self> {
-        if !self.complete {
-            return Err(model_error());
-        }
-        if self.output.is_empty() {
-            self.output = std::mem::take(&mut self.items)
-                .into_values()
-                .filter_map(|item| {
-                    if !item.value.is_object() {
-                        return None;
-                    }
-                    let mut value = item.value;
-                    if value["type"] == "function_call" && !item.arguments.is_empty() {
-                        value["arguments"] = json!(item.arguments);
-                    }
-                    Some(value)
-                })
-                .collect();
-        }
-        if self.output.len() > 32 {
-            return Err(model_error());
-        }
-        Ok(self)
-    }
-}
-
-#[derive(Default)]
-struct Framer {
-    pending: Vec<u8>,
-    frame: String,
-}
-
-impl Framer {
-    fn feed(
-        &mut self,
-        chunk: &[u8],
-        mut decode: impl FnMut(&str) -> ApiResult<()>,
-    ) -> ApiResult<()> {
-        self.pending.extend_from_slice(chunk);
-        let mut consumed = 0;
-        for (index, byte) in self.pending.iter().enumerate() {
-            if *byte != b'\n' {
-                continue;
-            }
-            let line = std::str::from_utf8(&self.pending[consumed..index])
-                .map_err(|_| model_error())?
-                .trim_end_matches('\r');
-            consumed = index + 1;
-            if line.is_empty() {
-                decode(self.frame.trim_end_matches('\n'))?;
-                self.frame.clear();
-            } else if let Some(data) = line.strip_prefix("data:") {
-                self.frame.push_str(data.strip_prefix(' ').unwrap_or(data));
-                self.frame.push('\n');
-                if self.frame.len() > 1_048_576 {
-                    return Err(model_error());
-                }
-            }
-        }
-        self.pending.drain(..consumed);
-        if self.pending.len() > 1_048_576 {
-            return Err(model_error());
-        }
-        Ok(())
-    }
-}
-
-async fn model(
-    state: &AppState,
-    input: &[Value],
-    emit: Option<&Emitter>,
-) -> ApiResult<ModelOutput> {
-    let endpoint = format!(
-        "{}/responses",
-        state.config.openai_base_url.trim_end_matches('/')
-    );
-    let body = json!({"model":state.config.openai_model,"input":input,"tools":*TOOLS,"max_output_tokens":2000,
-        "stream":true,"store":false,"include":["reasoning.encrypted_content"]});
-    let response = state
-        .http
-        .post(endpoint)
-        .bearer_auth(&state.config.openai_api_key)
-        .json(&body)
-        .send()
-        .await
-        .map_err(|_| model_error())?;
-    if !response.status().is_success() {
-        return Err(model_error());
-    }
-    let json_body = response
-        .headers()
-        .get(reqwest::header::CONTENT_TYPE)
-        .and_then(|value| value.to_str().ok())
-        .is_some_and(|value| value.starts_with("application/json"));
-    let mut bytes = response.bytes_stream();
-    let mut output = ModelOutput::default();
-    let mut framer = Framer::default();
-    let mut document = Vec::new();
-    let mut budget = 0;
-    while let Some(chunk) = bytes.next().await {
-        let chunk = chunk.map_err(|_| model_error())?;
-        budget += chunk.len();
-        if budget > 2_097_152 {
-            return Err(model_error());
-        }
-        if json_body {
-            document.extend_from_slice(&chunk);
-        } else {
-            framer.feed(&chunk, |frame| output.event(frame, emit))?;
-            if output.complete {
-                return output.finish();
-            }
-        }
-    }
-    if json_body {
-        output.response(
-            &serde_json::from_slice::<Value>(&document).map_err(|_| model_error())?,
-            emit,
-        )?;
-    }
-    output.finish()
-}
+mod provider;
+use provider::model;
 
 fn question(
     required: resources::Required,
@@ -583,7 +383,8 @@ pub(super) async fn run(
     }
     let now = Utc::now();
     let calendar = calendar(now);
-    let mut input = vec![json!({"role":"system","content":format!("{PROMPT}\n{}",calendar.0)})];
+    let instructions = format!("{PROMPT}\n{}", calendar.0);
+    let mut input = Vec::new();
     if let Some(id) = context.import_id {
         let selected = json!({"importId":id,"simCount":context.import_total});
         input.push(
@@ -602,7 +403,13 @@ pub(super) async fn run(
             "model",
             format!("Đang tạo phản hồi · lượt {round}"),
         );
-        let output = model(state, &input, outcome.prepared.is_none().then_some(emitter)).await;
+        let output = model(
+            state,
+            &instructions,
+            &input,
+            outcome.prepared.is_none().then_some(emitter),
+        )
+        .await;
         activity.end(output.is_ok(), None);
         let output = output?;
         input_tokens += output.input_tokens;

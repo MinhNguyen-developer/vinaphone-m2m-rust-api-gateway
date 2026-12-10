@@ -1,6 +1,6 @@
 # Vinaphone M2M API Gateway bằng Rust
 
-Gateway phục vụ dashboard quản lý SIM M2M. Axum nhận request, SQLx truy vấn PostgreSQL, Reqwest gọi VinaPhone và OpenAI. Cargo biên dịch ứng dụng thành một binary. Job sao lưu dùng chương trình `pg_dump` của PostgreSQL.
+Gateway phục vụ dashboard quản lý SIM M2M. Axum nhận request, SQLx truy vấn PostgreSQL, Reqwest gọi VinaPhone. Trợ lý SIM dùng Rig để gọi OpenAI Responses API. Gateway điều phối bốn tool và tạo bản xem trước để người dùng xác nhận thay đổi. Cargo biên dịch ứng dụng thành một binary. Job sao lưu dùng chương trình `pg_dump` của PostgreSQL.
 
 ## Bắt đầu học
 
@@ -10,7 +10,7 @@ Gateway phục vụ dashboard quản lý SIM M2M. Axum nhận request, SQLx truy
 
 ## Chạy với PostgreSQL cục bộ
 
-Cài Rust stable, PostgreSQL 16 và PostgreSQL client. Tạo một DB thử nghiệm, ví dụ `createdb vinaphone_dev`. Chỉnh `DATABASE_URL` cho đúng user và mật khẩu của DB cục bộ.
+Cài Rust stable từ 1.97.1, PostgreSQL 16 và PostgreSQL client. Tạo một DB thử nghiệm, ví dụ `createdb vinaphone_dev`. Chỉnh `DATABASE_URL` cho đúng user và mật khẩu của DB cục bộ.
 
 ~~~bash
 cp -n .env.example .env
