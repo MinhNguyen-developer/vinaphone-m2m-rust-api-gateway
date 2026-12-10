@@ -1,6 +1,6 @@
 # Chú giải src/ai/agent.rs
 
-Nói chuyện với OpenAI, nhận tool call có cấu trúc và giới hạn vòng lặp của mô hình.
+Bảng dưới đây chú giải phiên bản trước khi chuyển sang Rig (commit `2d588f6`). Trong phiên bản hiện tại, [provider Rig](../../src/ai/agent/provider.rs) xử lý OpenAI Responses và [agent](../../src/ai/agent.rs) điều phối tool, giới hạn lượt gọi và tạo đề xuất.
 
 [Mục lục từng file](index.md) · [Lộ trình học Rust](../hoc-rust.md) · [Mở file nguồn](../../src/ai/agent.rs)
 

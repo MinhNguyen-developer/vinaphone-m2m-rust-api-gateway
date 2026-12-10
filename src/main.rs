@@ -19,9 +19,7 @@ async fn main() -> Result<()> {
 
     let config = Config::from_env()?;
     tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_new(&config.rust_log).unwrap_or_else(|_| EnvFilter::new("info")),
-        )
+        .with_env_filter(log_filter(&config.rust_log))
         .init();
     let database = database::connect(&config).await?;
     match command.as_deref().unwrap_or("serve") {
@@ -87,4 +85,27 @@ async fn shutdown_signal() {
         }
     }
     let _ = tokio::signal::ctrl_c().await;
+}
+
+fn log_filter(directives: &str) -> EnvFilter {
+    // Rig logs the full provider payload at TRACE, including tenant data.
+    EnvFilter::try_new(directives)
+        .unwrap_or_else(|_| EnvFilter::new("info"))
+        .add_directive("rig::completions=off".parse().unwrap())
+        .add_directive("rig::streaming=off".parse().unwrap())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn trace_keeps_model_payloads_out_of_gateway_logs() {
+        let subscriber = tracing_subscriber::fmt()
+            .with_env_filter(super::log_filter("trace"))
+            .finish();
+        tracing::subscriber::with_default(subscriber, || {
+            assert!(tracing::enabled!(target: "gateway", tracing::Level::TRACE));
+            assert!(!tracing::enabled!(target: "rig::completions", tracing::Level::TRACE));
+            assert!(!tracing::enabled!(target: "rig::streaming", tracing::Level::TRACE));
+        });
+    }
 }
